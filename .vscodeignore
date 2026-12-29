@@ -13,7 +13,7 @@ package-lock.json
 # Source (compiled output is in out/src/)
 src/**
 test/**
-scripts/**
+assets/icon.svg
 
 # Test output
 out/test/**

@@ -7,10 +7,6 @@ ARGS = `arg="$(filter-out $@,$(MAKECMDGOALS))" && echo $${arg:-${1}}`
 install:
 	$(NPM) ci
 
-.PHONY: icon
-icon:
-	node scripts/generate-icon.js
-
 .PHONY: compile
 compile:
 	$(NPM) run compile

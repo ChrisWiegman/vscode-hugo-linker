@@ -11,7 +11,6 @@ npm run lint             # ESLint
 npm test                 # Compile + unit tests (Mocha, no VS Code host)
 npm run test:extension   # Integration tests (requires VS Code host)
 make package             # Build .vsix for distribution
-make icon                # Regenerate assets/icon.png
 ```
 
 To run a single unit test, use Mocha's `--grep` flag:
