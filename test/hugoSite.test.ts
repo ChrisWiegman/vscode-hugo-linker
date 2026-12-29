@@ -1,0 +1,133 @@
+import * as assert from "assert";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import { findSiteRoot, parseCsv, parsePages, readDescription } from "../src/hugoSite";
+
+const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
+const NONE = "0001-01-01T00:00:00Z";
+const NOW = new Date("2026-06-01T00:00:00Z");
+
+function row(title: string, options: { date?: string; expiry?: string; draft?: boolean; link?: string } = {}): string {
+	const { date = NONE, expiry = NONE, draft = false, link = "https://example.com/a/" } = options;
+
+	return `content/a.md,,${title},${date},${expiry},${date},${draft},${link},page,`;
+}
+
+describe("parseCsv", () => {
+	it("reads quoted fields with commas, quotes and newlines", () => {
+		assert.deepStrictEqual(parseCsv("a,\"b, c\",\"say \"\"hi\"\"\"\n\"x\ny\",,z\n"), [
+			["a", "b, c", "say \"hi\""],
+			["x\ny", "", "z"],
+		]);
+	});
+
+	it("keeps an empty last field, with or without a final newline", () => {
+		assert.deepStrictEqual(parseCsv("a,\nb,\n"), [["a", ""], ["b", ""]]);
+		assert.deepStrictEqual(parseCsv("a,\r\nb,"), [["a", ""], ["b", ""]]);
+	});
+});
+
+describe("parsePages", () => {
+	const parse = (...rows: string[]) => parsePages([HEADER, ...rows, ""].join("\n"), NOW);
+
+	it("uses the path of the permalink, including a base path", () => {
+		assert.strictEqual(parse(row("A", { link: "https://example.com/blog/a/" }))[0].url, "/blog/a/");
+	});
+
+	it("accepts permalinks of sites with a relative baseURL", () => {
+		assert.strictEqual(parse(row("A", { link: "/a/" }))[0].url, "/a/");
+	});
+
+	it("encodes parentheses, which would end the link early", () => {
+		assert.strictEqual(parse(row("A", { link: "https://example.com/a(b)/" }))[0].url, "/a%28b%29/");
+	});
+
+	it("leaves out drafts, expired pages and pages without a permalink", () => {
+		const pages = parse(
+			row("Draft", { draft: true }),
+			row("Expired", { expiry: "2026-01-01T00:00:00Z" }),
+			row("Unrendered", { link: "" }),
+			row("Expires later", { expiry: "2027-01-01T00:00:00Z" }),
+		);
+
+		assert.deepStrictEqual(pages.map((page) => page.title), ["Expires later"]);
+	});
+
+	it("sorts newest first and marks scheduled pages", () => {
+		const pages = parse(
+			row("Undated"),
+			row("Old", { date: "2020-01-01T08:00:00Z" }),
+			row("Next", { date: "2026-07-01T08:00:00-05:00" }),
+		);
+
+		assert.deepStrictEqual(pages.map((page) => [page.title, page.date, page.scheduled]), [
+			["Next", "2026-07-01", true],
+			["Old", "2020-01-01", false],
+			["Undated", undefined, false],
+		]);
+	});
+
+	it("falls back to the URL when a page has no title", () => {
+		assert.strictEqual(parse(row(""))[0].title, "/a/");
+	});
+
+	it("skips anything Hugo prints before the list", () => {
+		assert.strictEqual(parsePages(`WARN something\n${HEADER}\n${row("A")}\n`, NOW).length, 1);
+	});
+
+	it("rejects other output", () => {
+		assert.throws(() => parsePages("nope", NOW));
+	});
+});
+
+describe("readDescription", () => {
+	it("reads YAML and TOML descriptions", () => {
+		assert.strictEqual(readDescription("---\ntitle: A\ndescription: Plain text\n---\n"), "Plain text");
+		assert.strictEqual(readDescription("---\r\ndescription: \"Say \\\"hi\\\"\"\r\n---\r\n"), "Say \"hi\"");
+		assert.strictEqual(readDescription("---\ndescription: 'It''s'\n---\n"), "It's");
+		assert.strictEqual(readDescription("+++\ndescription = \"TOML\"\n+++\n"), "TOML");
+	});
+
+	it("returns undefined when there is none to show", () => {
+		for (const content of [
+			"",
+			"description: in the body",
+			"---\ntitle: A\n---\ndescription: in the body\n---\n",
+			"---\ndescription: \"\"\n---\n",
+			"---\ndescription:\ntags: a\n---\n",
+			"---\ndescription: >\n  folded\n---\n",
+		]) {
+			assert.strictEqual(readDescription(content), undefined, content);
+		}
+	});
+});
+
+describe("findSiteRoot", () => {
+	let dir: string;
+
+	beforeEach(() => {
+		dir = fs.mkdtempSync(path.join(os.tmpdir(), "hugo-linker-"));
+	});
+
+	afterEach(() => {
+		fs.rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("finds the closest config, including one in config/_default", () => {
+		const site = path.join(dir, "site");
+
+		fs.mkdirSync(path.join(site, "config", "_default"), { recursive: true });
+		fs.writeFileSync(path.join(dir, "hugo.toml"), "");
+		fs.writeFileSync(path.join(site, "config", "_default", "hugo.yaml"), "");
+
+		assert.strictEqual(findSiteRoot(path.join(site, "content", "a.md"), dir), site);
+		assert.strictEqual(findSiteRoot(path.join(dir, "content", "a.md"), dir), dir);
+	});
+
+	it("does not look above the workspace folder", () => {
+		fs.writeFileSync(path.join(dir, "hugo.toml"), "");
+
+		assert.strictEqual(findSiteRoot(path.join(dir, "docs", "a.md"), path.join(dir, "docs")), undefined);
+	});
+});

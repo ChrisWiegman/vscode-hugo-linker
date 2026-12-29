@@ -1,0 +1,122 @@
+import * as fs from "fs";
+import * as path from "path";
+
+export interface Page {
+	title: string;
+	/** Root-relative URL, ready to use as a link target. */
+	url: string;
+	/** Path of the source file, relative to the site root. */
+	source: string;
+	/** Publish date as YYYY-MM-DD, or undefined when the page has none. */
+	date?: string;
+	/** True when the page will only be published at a later date. */
+	scheduled: boolean;
+}
+
+const CONFIG_NAMES = ["hugo", "config"].flatMap((name) => ["toml", "yaml", "yml", "json"].map((ext) => `${name}.${ext}`));
+
+/** Finds the closest folder holding a Hugo config, going up from the file but never above the limit. */
+export function findSiteRoot(file: string, limit: string): string | undefined {
+	let dir = path.dirname(file);
+
+	while (!path.relative(limit, dir).startsWith("..") && !path.isAbsolute(path.relative(limit, dir))) {
+		const candidates = [dir, path.join(dir, "config", "_default")];
+
+		if (candidates.some((candidate) => CONFIG_NAMES.some((name) => fs.existsSync(path.join(candidate, name))))) return dir;
+
+		const parent = path.dirname(dir);
+
+		if (parent === dir) return undefined;
+
+		dir = parent;
+	}
+
+	return undefined;
+}
+
+export function parseCsv(text: string): string[][] {
+	const rows: string[][] = [];
+	let row: string[] = [];
+
+	// Each match is one field, quoted or bare, along with the delimiter that ends it
+	for (const match of text.matchAll(/(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r?\n|$)/g)) {
+		if (match[0] === "" && row.length === 0) break;
+
+		row.push(match[1] === undefined ? match[2] : match[1].replaceAll("\"\"", "\""));
+
+		if (match[3] !== ",") {
+			rows.push(row);
+			row = [];
+		}
+	}
+
+	return rows;
+}
+
+/** Hugo writes unset dates as year 1. */
+function parseDate(value: string | undefined): Date | undefined {
+	if (!value || value.startsWith("0001-")) return undefined;
+
+	const date = new Date(value);
+
+	return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function urlFromPermalink(permalink: string): string {
+	return new URL(permalink, "http://localhost").pathname
+		.replaceAll("(", "%28")
+		.replaceAll(")", "%29");
+}
+
+/**
+ * Turns the output of `hugo list all` into linkable pages, newest first. Drafts, expired pages and
+ * pages Hugo does not render are left out, as links to them would be broken.
+ */
+export function parsePages(csv: string, now = new Date()): Page[] {
+	const start = csv.search(/^path,/m);
+
+	if (start === -1) throw new Error("Unexpected output from hugo list all.");
+
+	const [header, ...rows] = parseCsv(csv.slice(start));
+	const pages: { page: Page; time: number }[] = [];
+
+	for (const row of rows) {
+		const get = (name: string): string | undefined => row[header.indexOf(name)];
+		const permalink = get("permalink");
+		const expires = parseDate(get("expiryDate"));
+
+		if (!permalink || get("draft") === "true" || (expires && expires <= now)) continue;
+
+		const publishDate = parseDate(get("publishDate"));
+		const url = urlFromPermalink(permalink);
+
+		pages.push({
+			time: publishDate?.getTime() ?? 0,
+			page: {
+				title: get("title") || url,
+				url,
+				source: get("path") ?? "",
+				date: publishDate && get("publishDate")?.slice(0, 10),
+				scheduled: publishDate !== undefined && publishDate > now,
+			},
+		});
+	}
+
+	return pages.sort((a, b) => b.time - a.time).map(({ page }) => page);
+}
+
+/** Reads a single-line description from YAML or TOML frontmatter. */
+export function readDescription(content: string): string | undefined {
+	const frontmatter = /^(---|\+\+\+)\s*\r?\n([\s\S]*?)\r?\n\1/.exec(content)?.[2];
+	const value = frontmatter && /^description[ \t]*[:=][ \t]*(.*)$/m.exec(frontmatter)?.[1].trim();
+
+	if (!value || /^[|>]/.test(value)) return undefined;
+
+	const quoted = /^(["'])(.*)\1$/.exec(value);
+
+	if (!quoted) return value;
+
+	const text = quoted[1] === "\"" ? quoted[2].replace(/\\(["\\])/g, "$1") : quoted[2].replaceAll("''", "'");
+
+	return text || undefined;
+}

@@ -1,0 +1,62 @@
+export interface LinkTarget {
+	/** Index of the first character after "](". */
+	start: number;
+	/** Index of the end of the target already in the document, at or after the cursor. */
+	end: number;
+}
+
+/** Whether the bracket pair closing at the given index belongs to a link rather than an image. */
+function closesLinkText(line: string, close: number): boolean {
+	let depth = 0;
+
+	for (let i = close; i >= 0; i--) {
+		if (line[i - 1] === "\\") continue;
+
+		if (line[i] === "]") depth++;
+
+		if (line[i] === "[" && --depth === 0) return line[i - 1] !== "!";
+	}
+
+	return false;
+}
+
+/** Finds the target of the inline link the cursor is in, unless it is clearly not an internal page. */
+export function findLinkTarget(line: string, cursor: number): LinkTarget | undefined {
+	const before = line.slice(0, cursor);
+	const close = before.lastIndexOf("](");
+
+	if (close === -1 || !closesLinkText(line, close)) return undefined;
+
+	const start = close + 2;
+	const typed = before.slice(start);
+
+	// The link is already closed, or the cursor is in the link's title
+	if (typed.includes(")") || /^\S+\s+["']/.test(typed)) return undefined;
+
+	// External URLs, anchors, relative paths, shortcodes and <targets>
+	if (/^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|[#.{<])/i.test(typed)) return undefined;
+
+	const rest = /^[^\s()]*(?=\)|\s+["'])/.exec(line.slice(cursor))?.[0] ?? "";
+
+	return { start, end: cursor + rest.length };
+}
+
+/** Whether a fenced code block is still open after the given lines. */
+export function endsInCodeFence(lines: Iterable<string>): boolean {
+	let open: string | undefined;
+
+	for (const line of lines) {
+		const [, fence, info] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+
+		if (!fence) continue;
+
+		if (!open) {
+			// A backtick in the info string makes it inline code
+			if (fence[0] === "~" || !info.includes("`")) open = fence;
+		} else if (fence[0] === open[0] && fence.length >= open.length && !info.trim()) {
+			open = undefined;
+		}
+	}
+
+	return open !== undefined;
+}

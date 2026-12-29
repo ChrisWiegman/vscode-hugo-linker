@@ -1,0 +1,65 @@
+import * as assert from "assert";
+import { endsInCodeFence, findLinkTarget } from "../src/linkContext";
+
+/** Finds the target with "|" marking the cursor, and returns the text it covers. */
+function targetOf(marked: string): string | undefined {
+	const cursor = marked.indexOf("|");
+	const line = marked.replace("|", "");
+	const target = findLinkTarget(line, cursor);
+
+	return target && line.slice(target.start, target.end);
+}
+
+describe("findLinkTarget", () => {
+	it("finds the target being typed", () => {
+		assert.strictEqual(targetOf("See [this](|"), "");
+		assert.strictEqual(targetOf("See [this](|)"), "");
+		assert.strictEqual(targetOf("See [this](my dev tool|) and more"), "my dev tool");
+		assert.strictEqual(targetOf("[a](/a/) and [b](/20|"), "/20");
+	});
+
+	it("covers the rest of an existing target", () => {
+		assert.strictEqual(targetOf("[a](/20|21/a/) b"), "/2021/a/");
+		assert.strictEqual(targetOf("[a](|/a/ \"Title\")"), "/a/");
+	});
+
+	it("does not take in text after an unclosed link", () => {
+		assert.strictEqual(targetOf("[a](foo| bar"), "foo");
+		assert.strictEqual(targetOf("[a](|word and more"), "");
+	});
+
+	it("handles brackets and images in the link text", () => {
+		assert.strictEqual(targetOf("[a [b] c](x|)"), "x");
+		assert.strictEqual(targetOf("[![alt](/i.png)](x|)"), "x");
+	});
+
+	it("ignores everything that is not an internal link target", () => {
+		for (const marked of [
+			"plain (text|",
+			"[a]|",
+			"[a](/a/)|",
+			"[a](/a/) then (|",
+			"![alt](|)",
+			"[a](https://exa|)",
+			"[a](mailto:|)",
+			"[a](#head|)",
+			"[a](../b|)",
+			"[a]({{< ref |)",
+			"[a](/a/ \"Tit|\")",
+			"no bracket](|",
+		]) {
+			assert.strictEqual(targetOf(marked), undefined, marked);
+		}
+	});
+});
+
+describe("endsInCodeFence", () => {
+	it("tracks open and closed fences", () => {
+		assert.strictEqual(endsInCodeFence([]), false);
+		assert.strictEqual(endsInCodeFence(["```js", "x"]), true);
+		assert.strictEqual(endsInCodeFence(["```js", "x", "```"]), false);
+		assert.strictEqual(endsInCodeFence(["~~~", "```"]), true);
+		assert.strictEqual(endsInCodeFence(["````", "```"]), true);
+		assert.strictEqual(endsInCodeFence(["```inline``` code"]), false);
+	});
+});
