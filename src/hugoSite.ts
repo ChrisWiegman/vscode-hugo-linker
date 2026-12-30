@@ -15,6 +15,24 @@ export interface Page {
 	isMain: boolean;
 }
 
+/** A page as Hugo Manager shares it, newest first. */
+export interface IndexedPage {
+	title: string;
+	url: string;
+	source: string;
+	date?: string;
+	status: string;
+	isMain: boolean;
+}
+
+/** Leaves out drafts and expired pages, as links to them would be broken. */
+export function toPages(shared: readonly IndexedPage[]): Page[] {
+	return shared
+		.filter((page) => page.status === "published" || page.status === "scheduled")
+		.map(({ title, url, source, date, status, isMain }) => ({ title, url: url.replaceAll("(", "%28").replaceAll(")", "%29"), source, date, scheduled: status === "scheduled", isMain }))
+		.sort((a, b) => Number(b.isMain) - Number(a.isMain));
+}
+
 /** What Hugo's themes usually call their posts. */
 const POST_SECTIONS = ["posts", "post", "blog", "articles"];
 

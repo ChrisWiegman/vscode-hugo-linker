@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { findSiteRoot, hugoEnv, isIgnored, parseCsv, parsePages, readDescription } from "../src/hugoSite";
+import { findSiteRoot, hugoEnv, isIgnored, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
 
 const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
 const NONE = "0001-01-01T00:00:00Z";
@@ -158,5 +158,15 @@ describe("isIgnored", () => {
 		assert.ok(isIgnored("/site", path.join("/site", "node_modules", "a", "README.md")));
 		assert.ok(!isIgnored("/site", path.join("/site", "content", "public", "a.md")));
 		assert.ok(!isIgnored("/site", path.join("/site", "hugo.toml")));
+	});
+});
+
+describe("toPages", () => {
+	it("uses the list of Hugo Manager in the same order as its own", () => {
+		const page = { title: "A", url: "/a(b)/", source: "content/a.md", date: "2026-01-01", status: "published", isMain: true };
+		const pages = toPages([{ ...page, title: "Book", isMain: false }, { ...page, title: "Draft", status: "draft" }, { ...page, title: "Next", status: "scheduled" }, page, { ...page, status: "expired" }]);
+
+		assert.deepStrictEqual(pages.map(({ title, scheduled }) => [title, scheduled]), [["Next", true], ["A", false], ["Book", false]]);
+		assert.strictEqual(pages[1].url, "/a%28b%29/");
 	});
 });
