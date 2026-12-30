@@ -59,7 +59,7 @@ Only release when asked.
 1. `make changelog <version>` batches the entries and updates `CHANGELOG.md`.
 2. Set the same version in `package.json` and `package-lock.json`.
 3. Commit as "Preparing release <version>".
-4. Tag the commit with the bare version, with no leading `v`. Pushing the tag runs the tests, creates the GitHub release and publishes to the Marketplace, which needs the `VSCE_PAT` repository secret.
+4. Tag the commit with the bare version, with no leading `v`. Pushing the tag runs the tests, creates the GitHub release and publishes to the Marketplace, which trusts `release.yml` through a trusted publishing policy, so no token is needed.
 
 ## Dependencies
 
