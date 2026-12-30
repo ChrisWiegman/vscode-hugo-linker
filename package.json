@@ -2,7 +2,7 @@
 	"name": "vscode-hugo-linker",
 	"displayName": "Hugo Linker",
 	"description": "Autocomplete internal links in Hugo markdown content. Start a link, type part of a page title and get the page's real permalink.",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"publisher": "ChrisWiegman",
 	"license": "MIT",
 	"repository": {
