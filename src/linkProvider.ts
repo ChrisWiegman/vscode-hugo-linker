@@ -13,7 +13,7 @@ class PageItem extends vscode.CompletionItem {
 		this.detail = page.scheduled ? `${page.url} (scheduled for ${page.date})` : page.url;
 		this.insertText = page.url;
 		this.filterText = `${page.title} ${page.url}`;
-		// Newest first until something is typed
+		// Posts first and newest first until something is typed
 		this.sortText = String(index).padStart(6, "0");
 		this.range = range;
 	}

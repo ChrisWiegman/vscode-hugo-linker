@@ -5,7 +5,7 @@ A VS Code extension that finds the right internal link while you write. Start a 
 ## Usage
 
 1. Open your Hugo site folder in VS Code and trust it.
-2. In a markdown file, type `[link text](`. Your pages are listed, **newest first**.
+2. In a markdown file, type `[link text](`. Your pages are listed, **posts and pages first**, then the rest of your site, each newest first.
 3. Type any part of a title or URL, such as `dev toolbox` or `/2021/09`.
 4. Press Enter to insert the page's permalink:
 

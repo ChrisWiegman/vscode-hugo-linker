@@ -68,6 +68,17 @@ describe("parsePages", () => {
 		]);
 	});
 
+	it("puts posts and pages before books and lists", () => {
+		const pages = parse(
+			row("Book", { date: "2026-05-01T00:00:00Z" }).replace(/$/, "books"),
+			row("Posts", { date: "2026-05-02T00:00:00Z" }).replace(",page,", ",section,posts"),
+			row("Post", { date: "2020-01-01T00:00:00Z" }).replace(/$/, "posts"),
+			row("About"),
+		);
+
+		assert.deepStrictEqual(pages.map((page) => page.title), ["Post", "About", "Posts", "Book"]);
+	});
+
 	it("falls back to the URL when a page has no title", () => {
 		assert.strictEqual(parse(row(""))[0].title, "/a/");
 	});

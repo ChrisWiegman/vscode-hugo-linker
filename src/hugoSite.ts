@@ -11,7 +11,12 @@ export interface Page {
 	date?: string;
 	/** True when the page will only be published at a later date. */
 	scheduled: boolean;
+	/** Whether it's a post or a page of its own, rather than something like a book. */
+	isMain: boolean;
 }
+
+/** What Hugo's themes usually call their posts. */
+const POST_SECTIONS = ["posts", "post", "blog", "articles"];
 
 const CONFIG_NAMES = ["hugo", "config"].flatMap((name) => ["toml", "yaml", "yml", "json"].map((ext) => `${name}.${ext}`));
 
@@ -81,7 +86,7 @@ function urlFromPermalink(permalink: string): string {
 }
 
 /**
- * Turns the output of `hugo list all` into linkable pages, newest first. Drafts, expired pages and
+ * Turns the output of `hugo list all` into linkable pages, posts and pages first and then newest first. Drafts, expired pages and
  * pages Hugo does not render are left out, as links to them would be broken.
  */
 export function parsePages(csv: string, now = new Date()): Page[] {
@@ -110,11 +115,12 @@ export function parsePages(csv: string, now = new Date()): Page[] {
 				source: get("path") ?? "",
 				date: publishDate && get("publishDate")?.slice(0, 10),
 				scheduled: publishDate !== undefined && publishDate > now,
+				isMain: get("kind") === "page" && ["", ...POST_SECTIONS].includes(get("section") ?? ""),
 			},
 		});
 	}
 
-	return pages.sort((a, b) => b.time - a.time).map(({ page }) => page);
+	return pages.sort((a, b) => Number(b.page.isMain) - Number(a.page.isMain) || b.time - a.time).map(({ page }) => page);
 }
 
 /** Reads a single-line description from YAML or TOML frontmatter. */
