@@ -1,7 +1,7 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 import * as vscode from "vscode";
-import { Page, parsePages } from "./hugoSite";
+import { hugoEnv, isIgnored, Page, parsePages } from "./hugoSite";
 
 const run = promisify(execFile);
 const TIMEOUT_MS = 30_000;
@@ -53,8 +53,8 @@ export class PageIndex implements vscode.Disposable {
 			new vscode.RelativePattern(vscode.Uri.file(root), "**/*.{md,markdown,html,adoc,org,rst,toml,yaml,yml,json}"),
 		);
 		const site: Site = { pages: [], stale: true, watcher };
-		const markStale = (): void => {
-			site.stale = true;
+		const markStale = (uri: vscode.Uri): void => {
+			if (!isIgnored(root, uri.fsPath)) site.stale = true;
 		};
 
 		watcher.onDidCreate(markStale);
@@ -74,6 +74,7 @@ export class PageIndex implements vscode.Disposable {
 		try {
 			const { stdout } = await run(hugo, ["list", "all", "--noBuildLock"], {
 				cwd: root,
+				env: hugoEnv(root),
 				timeout: TIMEOUT_MS,
 				maxBuffer: MAX_OUTPUT_BYTES,
 			});

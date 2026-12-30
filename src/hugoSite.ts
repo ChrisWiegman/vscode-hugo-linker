@@ -34,6 +34,18 @@ export function findSiteRoot(file: string, limit: string): string | undefined {
 	return undefined;
 }
 
+/** Sites can keep tools that Hugo needs, such as Dart Sass, in their own node_modules. */
+export function hugoEnv(root: string): NodeJS.ProcessEnv {
+	const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+
+	return { ...process.env, [key]: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${process.env[key] ?? ""}` };
+}
+
+/** Whether a file is in a folder of the site that holds no pages of its own but can change a lot. */
+export function isIgnored(root: string, file: string): boolean {
+	return ["node_modules", "public", "resources", "themes"].includes(path.relative(root, file).split(path.sep)[0]);
+}
+
 export function parseCsv(text: string): string[][] {
 	const rows: string[][] = [];
 	let row: string[] = [];

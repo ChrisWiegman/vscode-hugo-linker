@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { findSiteRoot, parseCsv, parsePages, readDescription } from "../src/hugoSite";
+import { findSiteRoot, hugoEnv, isIgnored, parseCsv, parsePages, readDescription } from "../src/hugoSite";
 
 const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
 const NONE = "0001-01-01T00:00:00Z";
@@ -129,5 +129,23 @@ describe("findSiteRoot", () => {
 		fs.writeFileSync(path.join(dir, "hugo.toml"), "");
 
 		assert.strictEqual(findSiteRoot(path.join(dir, "docs", "a.md"), path.join(dir, "docs")), undefined);
+	});
+});
+
+describe("hugoEnv", () => {
+	it("finds the tools of the site first", () => {
+		const env = hugoEnv("/site");
+		const value = env[Object.keys(env).find((name) => name.toUpperCase() === "PATH")!]!;
+
+		assert.strictEqual(value.split(path.delimiter)[0], path.join("/site", "node_modules", ".bin"));
+	});
+});
+
+describe("isIgnored", () => {
+	it("leaves out what Hugo and npm write, but not pages with such a name", () => {
+		assert.ok(isIgnored("/site", path.join("/site", "public", "index.html")));
+		assert.ok(isIgnored("/site", path.join("/site", "node_modules", "a", "README.md")));
+		assert.ok(!isIgnored("/site", path.join("/site", "content", "public", "a.md")));
+		assert.ok(!isIgnored("/site", path.join("/site", "hugo.toml")));
 	});
 });
