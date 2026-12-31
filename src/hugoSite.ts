@@ -15,7 +15,7 @@ export interface Page {
 	isMain: boolean;
 }
 
-/** A page as Hugo Manager shares it, newest first. */
+/** A page as Kana CMS shares it, newest first. */
 export interface IndexedPage {
 	title: string;
 	url: string;

@@ -29,7 +29,7 @@ Each suggestion shows the page's date and URL, along with its `description` if i
 - **Not listed:** drafts, expired pages, pages Hugo doesn't render and the page you're editing.
 - **No suggestions** appear in images, code blocks, external URLs, relative links (`../`) or anchors (`#`).
 
-With [Hugo Manager](https://github.com/ChrisWiegman/vscode-hugo-manager) installed, the pages come from its list, so Hugo doesn't run twice.
+With [Kana CMS](https://github.com/ChrisWiegman/vscode-kana-cms) installed, the pages come from its list, so Hugo doesn't run twice.
 
 The list updates when files in your site change. If Hugo fails, such as when frontmatter is half written, the last working list is used.
 

@@ -1,18 +1,18 @@
 import * as vscode from "vscode";
 import { IndexedPage, Page, toPages } from "./hugoSite";
 
-const MANAGER_EXTENSION = "ChrisWiegman.vscode-hugo-manager";
+const KANA_CMS_EXTENSION = "ChrisWiegman.vscode-kana-cms";
 
-/** The part of Hugo Manager's version 1 that is used here. */
-interface ManagerExports {
+/** The part of Kana CMS's version 1 that is used here. */
+interface KanaCmsExports {
 	getApi?(version: 1): { getPages(file: vscode.Uri): Promise<readonly IndexedPage[] | undefined> } | undefined;
 }
 
 let read: { from: readonly IndexedPage[]; pages: Page[] } | undefined;
 
-/** Pages from Hugo Manager, which keeps its own list up to date, or undefined when it can't help. */
-export async function managerPages(file: vscode.Uri): Promise<Page[] | undefined> {
-	const extension = vscode.extensions.getExtension<ManagerExports>(MANAGER_EXTENSION);
+/** Pages from Kana CMS, which keeps its own list up to date, or undefined when it can't help. */
+export async function kanaCmsPages(file: vscode.Uri): Promise<Page[] | undefined> {
+	const extension = vscode.extensions.getExtension<KanaCmsExports>(KANA_CMS_EXTENSION);
 
 	if (!extension) return undefined;
 

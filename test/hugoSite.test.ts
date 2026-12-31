@@ -162,7 +162,7 @@ describe("isIgnored", () => {
 });
 
 describe("toPages", () => {
-	it("uses the list of Hugo Manager in the same order as its own", () => {
+	it("uses the list of Kana CMS in the same order as its own", () => {
 		const page = { title: "A", url: "/a(b)/", source: "content/a.md", date: "2026-01-01", status: "published", isMain: true };
 		const pages = toPages([{ ...page, title: "Book", isMain: false }, { ...page, title: "Draft", status: "draft" }, { ...page, title: "Next", status: "scheduled" }, page, { ...page, status: "expired" }]);
 

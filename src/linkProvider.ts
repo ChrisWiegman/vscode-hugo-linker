@@ -2,7 +2,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { findSiteRoot, Page, readDescription } from "./hugoSite";
 import { endsInCodeFence, findLinkTarget } from "./linkContext";
-import { managerPages } from "./manager";
+import { kanaCmsPages } from "./kanaCms";
 import { PageIndex } from "./pageIndex";
 
 // Space keeps the suggestions open while typing a title of several words
@@ -41,7 +41,7 @@ export class HugoLinkProvider implements vscode.CompletionItemProvider<PageItem>
 
 		if (endsInCodeFence(linesBefore)) return undefined;
 
-		const pages = await managerPages(document.uri) ?? await this.index.getPages(root);
+		const pages = await kanaCmsPages(document.uri) ?? await this.index.getPages(root);
 
 		if (token.isCancellationRequested) return undefined;
 

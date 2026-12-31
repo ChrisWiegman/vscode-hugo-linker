@@ -28,7 +28,7 @@ The extension is a completion provider for the target of inline markdown links. 
 - `hugoSite.ts` (no `vscode`): finds the site root and parses the CSV of `hugo list all` into pages. Also reads descriptions from frontmatter.
 - `linkContext.ts` (no `vscode`): decides whether the cursor is in an internal link target and which text to replace.
 - `pageIndex.ts`: runs Hugo and caches the pages of each site. A file watcher only marks a site stale. Hugo runs again the next time a link is started.
-- `manager.ts`: uses the pages of Hugo Manager when it's installed. Only its `getApi(1)` may be used.
+- `kanaCms.ts`: uses the pages of Kana CMS when it's installed. Only its `getApi(1)` may be used.
 - `linkProvider.ts`: turns pages into completion items. Descriptions are read from disk only for the selected item.
 
 **Permalinks always come from Hugo.** Don't work them out from filenames or frontmatter, as sites can configure them in too many ways.
