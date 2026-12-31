@@ -2,6 +2,8 @@
 
 A VS Code extension that finds the right internal link while you write. Start a link in a Hugo markdown file, type part of a page's title and pick it from the list. No opening the site to copy a URL.
 
+This is an independent project. It isn't affiliated with or endorsed by the [Hugo](https://gohugo.io) project.
+
 ## Usage
 
 1. Open your Hugo site folder in VS Code and trust it.
