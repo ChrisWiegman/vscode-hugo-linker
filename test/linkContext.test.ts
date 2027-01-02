@@ -62,4 +62,23 @@ describe("endsInCodeFence", () => {
 		assert.strictEqual(endsInCodeFence(["````", "```"]), true);
 		assert.strictEqual(endsInCodeFence(["```inline``` code"]), false);
 	});
+
+	it("knows fences in lists and blockquotes", () => {
+		for (const lines of [
+			["- ```js", "  x", "  ```"],
+			["1. ```", "   ```"],
+			["2) ~~~", "   ~~~"],
+			["* - ```", "    ```"],
+			["- a", "    - b", "", "        ```", "        x", "        ```"],
+			["> ```", "> x", "> ```"],
+			["> - ```", ">   ```"],
+			["> ```", "> x", "after the quote"],
+		]) {
+			assert.strictEqual(endsInCodeFence(lines), false, lines.join("\n"));
+			assert.strictEqual(endsInCodeFence(lines.slice(0, -1)), true, lines.join("\n"));
+		}
+
+		assert.strictEqual(endsInCodeFence(["```", "- ```"]), true);
+		assert.strictEqual(endsInCodeFence(["```", "> ```"]), true);
+	});
 });

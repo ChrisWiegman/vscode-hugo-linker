@@ -43,17 +43,22 @@ export function findLinkTarget(line: string, cursor: number): LinkTarget | undef
 
 /** Whether a fenced code block is still open after the given lines. */
 export function endsInCodeFence(lines: Iterable<string>): boolean {
-	let open: string | undefined;
+	let open: { fence: string; quoted: boolean } | undefined;
 
 	for (const line of lines) {
-		const [, fence, info] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+		// A fence in a blockquote ends along with it
+		if (open?.quoted && !/^\s*>/.test(line)) open = undefined;
+
+		const [, prefix, fence, info] = /^((?:[\s>]|[-*+]\s|\d{1,9}[.)]\s)*)(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
 
 		if (!fence) continue;
 
+		const quoted = prefix.includes(">");
+
 		if (!open) {
 			// A backtick in the info string makes it inline code
-			if (fence[0] === "~" || !info.includes("`")) open = fence;
-		} else if (fence[0] === open[0] && fence.length >= open.length && !info.trim()) {
+			if (fence[0] === "~" || !info.includes("`")) open = { fence, quoted };
+		} else if (/^[\s>]*$/.test(prefix) && quoted === open.quoted && fence[0] === open.fence[0] && fence.length >= open.fence.length && !info.trim()) {
 			open = undefined;
 		}
 	}
