@@ -136,6 +136,24 @@ describe("findSiteRoot", () => {
 		assert.strictEqual(findSiteRoot(path.join(dir, "content", "a.md"), dir), dir);
 	});
 
+	it("does not take a file next to a post for a config", () => {
+		const post = path.join(dir, "content", "posts", "a");
+
+		fs.mkdirSync(post, { recursive: true });
+		fs.writeFileSync(path.join(post, "config.json"), "");
+
+		assert.strictEqual(findSiteRoot(path.join(post, "index.md"), dir), post);
+
+		fs.writeFileSync(path.join(dir, "config.toml"), "");
+
+		assert.strictEqual(findSiteRoot(path.join(post, "index.md"), dir), dir);
+
+		fs.mkdirSync(path.join(dir, "exampleSite"));
+		fs.writeFileSync(path.join(dir, "exampleSite", "config.toml"), "");
+
+		assert.strictEqual(findSiteRoot(path.join(dir, "exampleSite", "content", "a.md"), dir), path.join(dir, "exampleSite"));
+	});
+
 	it("does not look above the workspace folder", () => {
 		fs.writeFileSync(path.join(dir, "hugo.toml"), "");
 

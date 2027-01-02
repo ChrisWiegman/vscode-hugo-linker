@@ -42,20 +42,25 @@ const CONFIG_NAMES = ["hugo", "config"].flatMap((name) => ["toml", "yaml", "yml"
 /** Finds the closest folder holding a Hugo config, going up from the file but never above the limit. */
 export function findSiteRoot(file: string, limit: string): string | undefined {
 	let dir = path.dirname(file);
+	let fallback: string | undefined;
 
 	while (!path.relative(limit, dir).startsWith("..") && !path.isAbsolute(path.relative(limit, dir))) {
-		const candidates = [dir, path.join(dir, "config", "_default")];
+		const has = (name: string): boolean => fs.existsSync(path.join(dir, name));
+		const isSite = CONFIG_NAMES.some((name) => has(path.join("config", "_default", name)) || (name.startsWith("hugo.") && has(name)));
 
-		if (candidates.some((candidate) => CONFIG_NAMES.some((name) => fs.existsSync(path.join(candidate, name))))) return dir;
+		// Files next to a post can be named config.json too, so there a site further up wins
+		if (isSite || (CONFIG_NAMES.some(has) && !path.relative(limit, dir).split(path.sep).includes("content"))) return dir;
+
+		if (CONFIG_NAMES.some(has)) fallback ??= dir;
 
 		const parent = path.dirname(dir);
 
-		if (parent === dir) return undefined;
+		if (parent === dir) break;
 
 		dir = parent;
 	}
 
-	return undefined;
+	return fallback;
 }
 
 /** Turns the hugoPath setting into a command that can be run. */
