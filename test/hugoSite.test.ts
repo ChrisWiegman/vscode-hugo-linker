@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { affectsPages, filterText, findSiteRoot, hugoCommand, hugoEnv, isIgnored, Page, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
+import { affectsPages, filterText, findOrigin, findSiteRoot, hugoCommand, hugoEnv, isIgnored, linkTo, Page, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
 
 const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
 const NONE = "0001-01-01T00:00:00Z";
@@ -37,6 +37,12 @@ describe("parsePages", () => {
 
 	it("accepts permalinks of sites with a relative baseURL", () => {
 		assert.strictEqual(parse(row("A", { link: "/a/" }))[0].url, "/a/");
+	});
+
+	it("keeps the origin of a permalink, if it has one", () => {
+		const origins = ["https://fr.example.com/a/", "//example.com/a/", "/a/", "http://localhost:1313/b/a/"].map((link) => parse(row("A", { link }))[0].origin);
+
+		assert.deepStrictEqual(origins, ["https://fr.example.com", "//example.com", "", "http://localhost:1313"]);
 	});
 
 	it("encodes parentheses, which would end the link early", () => {
@@ -263,7 +269,31 @@ describe("affectsPages", () => {
 	});
 });
 
-const page = (source: string, title = "A"): Page => ({ title, url: "/a/", source, scheduled: false, isMain: true });
+const page = (source: string, origin?: string, title = "A"): Page => ({ title, url: "/a/", source, origin, scheduled: false, isMain: true });
+
+describe("findOrigin and linkTo", () => {
+	const [en, fr] = ["https://example.com", "https://example.fr"];
+
+	it("uses the origin of the page being edited, or of those around it", () => {
+		const folders = [page("content/en/a.md", en), page("content/en/posts/b.md", en), page("content/fr/posts/a.md", fr)];
+		const names = [page("content/posts/a.md", en), page("content/posts/b.md", en), page("content/a.fr.md", fr)];
+
+		assert.strictEqual(findOrigin(folders, "content/fr/posts/a.md"), fr);
+		assert.strictEqual(findOrigin(folders, "content/fr/posts/draft.md"), fr);
+		assert.strictEqual(findOrigin(folders, "content\\fr\\draft.md"), fr);
+		assert.strictEqual(findOrigin(folders, "content/draft.md"), en);
+		assert.strictEqual(findOrigin(names, "content/posts/draft.fr.md"), fr);
+		assert.strictEqual(findOrigin(names, "content/draft.md"), en);
+		assert.strictEqual(findOrigin([page("content/a.md")], "content/a.md"), undefined);
+	});
+
+	it("only adds the origin of another domain", () => {
+		assert.strictEqual(linkTo(page("a.md", fr), en), "https://example.fr/a/");
+		assert.strictEqual(linkTo(page("a.md", en), en), "/a/");
+		assert.strictEqual(linkTo(page("a.md", ""), en), "/a/");
+		assert.strictEqual(linkTo(page("a.md"), undefined), "/a/");
+	});
+});
 
 describe("filterText", () => {
 	it("puts what is being typed first", () => {
@@ -272,12 +302,12 @@ describe("filterText", () => {
 	});
 
 	it("matches accented titles with and without accents", () => {
-		const cafe = page("a.md", "Café");
+		const cafe = page("a.md", undefined, "Café");
 
 		assert.strictEqual(filterText(cafe, ""), "Café Cafe /a/");
 		assert.strictEqual(filterText(cafe, "caf"), "Cafe Café /a/");
 		assert.strictEqual(filterText(cafe, "café "), "Café Cafe /a/");
-		assert.strictEqual(filterText(page("a.md", "한국어 が"), ""), "한국어 が /a/");
+		assert.strictEqual(filterText(page("a.md", undefined, "한국어 が"), ""), "한국어 が /a/");
 	});
 });
 

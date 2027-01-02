@@ -6,6 +6,8 @@ export interface Page {
 	title: string;
 	/** Root-relative URL, ready to use as a link target. */
 	url: string;
+	/** Start of the permalink, such as https://example.com. Empty with a relative baseURL, undefined when unknown. */
+	origin?: string;
 	/** Path of the source file, relative to the site root. */
 	source: string;
 	/** Publish date as YYYY-MM-DD, or undefined when the page has none. */
@@ -155,6 +157,7 @@ export function parsePages(csv: string, now = new Date()): Page[] {
 			page: {
 				title: get("title") || url,
 				url,
+				origin: /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i.exec(permalink)?.[0] ?? "",
 				source: get("path") ?? "",
 				date: publishDate && get("publishDate")?.slice(0, 10),
 				scheduled: publishDate !== undefined && publishDate > now,
@@ -164,6 +167,39 @@ export function parsePages(csv: string, now = new Date()): Page[] {
 	}
 
 	return pages.sort((a, b) => Number(b.page.isMain) - Number(a.page.isMain) || b.time - a.time).map(({ page }) => page);
+}
+
+/**
+ * Finds the origin of the page being edited. Hugo may not list it yet, so it is the most common one among the pages closest to it:
+ * those with the same language in their filename, and then those sharing the most folders.
+ */
+export function findOrigin(pages: readonly Page[], source: string): string | undefined {
+	const language = (file: string): string | undefined => /\.([\w-]+)\.\w+$/.exec(file)?.[1];
+	const parts = source.split(/[\\/]/);
+	let closest = -1;
+	let counts = new Map<string, number>();
+
+	for (const page of pages) {
+		if (page.origin === undefined) continue;
+
+		const others = page.source.split(/[\\/]/);
+		const shared = parts.findIndex((part, i) => part !== others[i]);
+		const closeness = (shared === -1 ? parts.length : shared) + (language(page.source) === language(source) ? 1000 : 0);
+
+		if (closeness < closest) continue;
+
+		if (closeness > closest) counts = new Map();
+
+		closest = closeness;
+		counts.set(page.origin, (counts.get(page.origin) ?? 0) + 1);
+	}
+
+	return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+/** What to link to: a root-relative URL, unless the page is on another domain than the one being edited. */
+export function linkTo(page: Page, origin: string | undefined): string {
+	return page.origin && page.origin !== origin ? page.origin + page.url : page.url;
 }
 
 /** What typed text is matched against. VS Code only reads the first 128 characters, so the likeliest match goes first. */

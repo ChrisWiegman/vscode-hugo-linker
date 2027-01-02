@@ -1,6 +1,6 @@
 import * as path from "path";
 import * as vscode from "vscode";
-import { filterText, findSiteRoot, Page, readDescription } from "./hugoSite";
+import { filterText, findOrigin, findSiteRoot, linkTo, Page, readDescription } from "./hugoSite";
 import { endsInCodeFence, findLinkTarget } from "./linkContext";
 import { kanaCmsPages } from "./kanaCms";
 import { PageIndex } from "./pageIndex";
@@ -9,10 +9,10 @@ import { PageIndex } from "./pageIndex";
 export const TRIGGER_CHARACTERS = ["(", "/", " "];
 
 class PageItem extends vscode.CompletionItem {
-	constructor(page: Page, typed: string, readonly file: vscode.Uri, range: vscode.Range, index: number) {
+	constructor(page: Page, link: string, typed: string, readonly file: vscode.Uri, range: vscode.Range, index: number) {
 		super({ label: page.title, description: page.date }, vscode.CompletionItemKind.Reference);
-		this.detail = page.scheduled ? `${page.url} (scheduled for ${page.date})` : page.url;
-		this.insertText = page.url;
+		this.detail = page.scheduled ? `${link} (scheduled for ${page.date})` : link;
+		this.insertText = link;
 		this.filterText = filterText(page, typed);
 		// Posts first and newest first until something is typed
 		this.sortText = String(index).padStart(6, "0");
@@ -48,9 +48,10 @@ export class HugoLinkProvider implements vscode.CompletionItemProvider<PageItem>
 
 		const typed = line.slice(target.start, position.character);
 		const range = new vscode.Range(position.line, target.start, position.line, target.end);
+		const origin = findOrigin(pages, path.relative(root, document.uri.fsPath));
 
 		return pages
-			.map((page, i) => new PageItem(page, typed, vscode.Uri.file(path.resolve(root, page.source)), range, i))
+			.map((page, i) => new PageItem(page, linkTo(page, origin), typed, vscode.Uri.file(path.resolve(root, page.source)), range, i))
 			.filter((item) => item.file.fsPath !== document.uri.fsPath);
 	}
 
