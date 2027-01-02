@@ -31,6 +31,20 @@ suite("Extension", () => {
 
 	const titles = (items: vscode.CompletionItem[]) => items.map((item) => (item.label as vscode.CompletionItemLabel).label);
 
+	/** Waits for the watcher to notice a change, which takes VS Code a moment. */
+	async function until(isDone: (urls: (string | undefined)[]) => boolean): Promise<void> {
+		for (let i = 0; i < 40; i++) {
+			if (isDone((await suggest("[a](")).map((item) => item.detail))) return;
+
+			await wait(200);
+		}
+
+		assert.fail("The list was not updated");
+	}
+
+	const row = (file: string, title: string, url: string) =>
+		`content/${file},,${title},2026-02-01T00:00:00Z,0001-01-01T00:00:00Z,2026-02-01T00:00:00Z,false,https://example.com${url},page,\n`;
+
 	suiteSetup(async () => {
 		const ext = vscode.extensions.getExtension(EXTENSION_ID);
 		assert.ok(ext, `Extension ${EXTENSION_ID} not found`);
@@ -98,14 +112,35 @@ suite("Extension", () => {
 	});
 
 	test("picks up new pages", async () => {
-		fs.appendFileSync(
-			path.join(root, "list.csv"),
-			"content/about.md,,About,2026-02-01T00:00:00Z,0001-01-01T00:00:00Z,2026-02-01T00:00:00Z,false,https://example.com/about/,page,\n",
-		);
+		fs.appendFileSync(path.join(root, "list.csv"), row("about.md", "About", "/about/"));
 		fs.writeFileSync(path.join(root, "content", "about.md"), "---\ntitle: About\n---\n");
 
-		for (let i = 0; i < 40 && !titles(await suggest("[a](")).includes("About"); i++) await wait(200);
-
-		assert.ok(titles(await suggest("[a](")).includes("About"));
+		await until((urls) => urls.includes("/about/"));
 	});
+
+	test("notices when a folder is renamed or deleted", async () => {
+		const list = path.join(root, "list.csv");
+		const before = fs.readFileSync(list, "utf8");
+
+		fs.writeFileSync(list, before + row("notes/a.md", "Note", "/notes/a/"));
+		fs.mkdirSync(path.join(root, "content", "notes"));
+		fs.writeFileSync(path.join(root, "content", "notes", "a.md"), "---\ntitle: Note\n---\n");
+		await until((urls) => urls.includes("/notes/a/"));
+		// Lets the events of the new folder pass, so only the rename can refresh the list
+		await wait(1000);
+		await suggest("[a](");
+
+		fs.writeFileSync(list, before + row("ideas/a.md", "Note", "/ideas/a/"));
+		await wait(1000);
+		assert.ok((await suggest("[a](")).some((item) => item.detail === "/notes/a/"), "A change to another file is no reason to ask Hugo");
+
+		fs.renameSync(path.join(root, "content", "notes"), path.join(root, "content", "ideas"));
+		await until((urls) => urls.includes("/ideas/a/"));
+		await wait(1000);
+		await suggest("[a](");
+
+		fs.writeFileSync(list, before);
+		fs.rmSync(path.join(root, "content", "ideas"), { recursive: true });
+		await until((urls) => !urls.includes("/ideas/a/"));
+	}).timeout(40_000);
 });

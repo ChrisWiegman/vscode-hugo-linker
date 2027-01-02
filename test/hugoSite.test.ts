@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { findSiteRoot, hugoCommand, hugoEnv, isIgnored, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
+import { affectsPages, findSiteRoot, hugoCommand, hugoEnv, isIgnored, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
 
 const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
 const NONE = "0001-01-01T00:00:00Z";
@@ -247,9 +247,19 @@ describe("isIgnored", () => {
 	it("leaves out what Hugo and npm write, but not pages with such a name", () => {
 		assert.ok(isIgnored("/site", path.join("/site", "public", "index.html")));
 		assert.ok(isIgnored("/site", path.join("/site", "node_modules", "a", "README.md")));
+		assert.ok(isIgnored("/site", path.join("/site", ".git", "index")));
+		assert.ok(isIgnored("/site", path.join("/site", ".hugo_build.lock")));
 		assert.ok(isIgnored("/site", path.join("/site", "hugo_stats.json")));
 		assert.ok(!isIgnored("/site", path.join("/site", "content", "public", "a.md")));
 		assert.ok(!isIgnored("/site", path.join("/site", "hugo.toml")));
+	});
+});
+
+describe("affectsPages", () => {
+	it("knows the files that Hugo reads pages and settings from", () => {
+		for (const file of ["a.md", "A.MD", "hugo.yml", "_content.gotmpl"]) assert.ok(affectsPages(file), file);
+
+		for (const file of ["a.jpg", "list.csv", "posts"]) assert.ok(!affectsPages(file), file);
 	});
 });
 

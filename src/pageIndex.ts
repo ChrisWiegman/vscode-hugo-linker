@@ -1,7 +1,7 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 import * as vscode from "vscode";
-import { hugoCommand, hugoEnv, isIgnored, Page, parsePages } from "./hugoSite";
+import { affectsPages, hugoCommand, hugoEnv, isIgnored, Page, parsePages } from "./hugoSite";
 
 const run = promisify(execFile);
 const TIMEOUT_MS = 30_000;
@@ -49,8 +49,9 @@ export class PageIndex implements vscode.Disposable {
 	}
 
 	private addSite(root: string): Site {
+		// VS Code reports a moved or deleted folder without the files in it, so every path is watched
 		const watcher = vscode.workspace.createFileSystemWatcher(
-			new vscode.RelativePattern(vscode.Uri.file(root), "**/*.{md,markdown,html,adoc,org,rst,toml,yaml,yml,json}"),
+			new vscode.RelativePattern(vscode.Uri.file(root), "**/*"),
 		);
 		const site: Site = { pages: [], stale: true, watcher };
 		const markStale = (uri: vscode.Uri): void => {
@@ -58,7 +59,9 @@ export class PageIndex implements vscode.Disposable {
 		};
 
 		watcher.onDidCreate(markStale);
-		watcher.onDidChange(markStale);
+		watcher.onDidChange((uri) => {
+			if (affectsPages(uri.fsPath)) markStale(uri);
+		});
 		watcher.onDidDelete(markStale);
 		this.sites.set(root, site);
 

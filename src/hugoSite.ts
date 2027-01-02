@@ -82,11 +82,16 @@ export function hugoEnv(root: string): NodeJS.ProcessEnv {
 	};
 }
 
-const IGNORED = ["node_modules", "public", "resources", "themes", "hugo_stats.json"];
+const IGNORED = ["node_modules", "public", "resources", "themes", ".git", ".hugo_build.lock", "hugo_stats.json"];
 
 /** Whether a path at the root of the site, or in a folder there, holds no pages of its own but can change a lot. */
 export function isIgnored(root: string, file: string): boolean {
 	return IGNORED.includes(path.relative(root, file).split(path.sep)[0]);
+}
+
+/** Whether editing a file can change the list of pages. */
+export function affectsPages(file: string): boolean {
+	return /\.(?:md|markdown|html|adoc|org|rst|toml|ya?ml|json|gotmpl)$/i.test(file);
 }
 
 export function parseCsv(text: string): string[][] {
