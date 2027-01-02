@@ -33,6 +33,16 @@ describe("findLinkTarget", () => {
 		assert.strictEqual(targetOf("[a](Why 'Sim|)"), "Why 'Sim");
 	});
 
+	it("ignores links in code, but not code in links", () => {
+		for (const marked of ["`[a](|)`", "``[a](|) ` ``", "use `[a](x` [b|", "[a](foo `x|y`)"]) {
+			assert.strictEqual(targetOf(marked), undefined, marked);
+		}
+
+		for (const marked of ["[`code`](|", "[`]`](|", "`a` [b](|) `c`", "it's ` [a](|", "\\`[a](|)\\`", "`[a](` [b](|"]) {
+			assert.strictEqual(targetOf(marked), "", marked);
+		}
+	});
+
 	it("handles brackets and images in the link text", () => {
 		assert.strictEqual(targetOf("[a [b] c](x|)"), "x");
 		assert.strictEqual(targetOf("[![alt](/i.png)](x|)"), "x");

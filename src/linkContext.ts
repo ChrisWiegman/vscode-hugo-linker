@@ -20,6 +20,11 @@ function closesLinkText(line: string, close: number): boolean {
 	return false;
 }
 
+/** Blanks out closed code spans, so their brackets don't count, without moving anything. */
+function maskCode(line: string): string {
+	return line.replace(/\\.|(`+)(?!`).*?[^`]\1(?!`)|`+/g, (match, ticks?: string) => ticks ? "\0".repeat(match.length) : match);
+}
+
 /** Whether a word is a link target rather than a word of a title or of the text. */
 function isUrl(word: string): boolean {
 	return /\/|^(?:#|\.{1,2}(?!\.)|\{\{|[a-z][a-z0-9+.-]*:\S)|\.(?:md|markdown|html?)(?:$|[?#])/i.test(word);
@@ -27,10 +32,14 @@ function isUrl(word: string): boolean {
 
 /** Finds the target of the inline link the cursor is in, unless it is clearly not an internal page. */
 export function findLinkTarget(line: string, cursor: number): LinkTarget | undefined {
-	const before = line.slice(0, cursor);
-	const close = before.lastIndexOf("](");
+	if (!line.slice(0, cursor).includes("](")) return undefined;
 
-	if (close === -1 || !closesLinkText(line, close)) return undefined;
+	const text = maskCode(line);
+	const before = text.slice(0, cursor);
+	const close = before.lastIndexOf("](");
+	const isInCode = before.endsWith("\0") && text[cursor] === "\0";
+
+	if (close === -1 || isInCode || !closesLinkText(text, close)) return undefined;
 
 	const start = close + 2;
 	const typed = before.slice(start);
@@ -41,12 +50,12 @@ export function findLinkTarget(line: string, cursor: number): LinkTarget | undef
 	// External URLs, anchors, relative paths, shortcodes and <targets>
 	if (/^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|[#.{<])/i.test(typed)) return undefined;
 
-	const url = /^(\S+)\s+["'(]/.exec(line.slice(start))?.[1];
+	const url = /^(\S+)\s+["'(]/.exec(text.slice(start))?.[1];
 
 	// The cursor is in the link's title
 	if (url && isUrl(url) && typed.length > url.length) return undefined;
 
-	const rest = /^[^\s()]*(?=\)|\s+["'])/.exec(line.slice(cursor))?.[0] ?? "";
+	const rest = /^[^\s()]*(?=\)|\s+["'])/.exec(text.slice(cursor))?.[0] ?? "";
 
 	return { start, end: cursor + rest.length };
 }

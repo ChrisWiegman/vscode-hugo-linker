@@ -27,7 +27,7 @@ Each suggestion shows the page's date and URL, along with its `description` if i
 
 - **Listed:** every published page, plus pages scheduled for a future date. Scheduled pages are marked, as links to them won't work until they're published.
 - **Not listed:** drafts, expired pages, pages Hugo doesn't render and the page you're editing.
-- **No suggestions** appear in images, code blocks, external URLs, relative links (`../`) or anchors (`#`).
+- **No suggestions** appear in images, code, external URLs, relative links (`../`) or anchors (`#`).
 
 With [Kana CMS](https://github.com/ChrisWiegman/vscode-kana-cms) installed, the pages come from its list, so Hugo doesn't run twice.
 
