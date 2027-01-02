@@ -1,3 +1,0 @@
-kind: Bug Fixes
-body: Stop emptying hugo_stats.json on sites that use it, which could leave a site without some of its styles
-time: 2027-01-01T18:38:40.531795-06:00

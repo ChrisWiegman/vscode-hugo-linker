@@ -1,3 +1,0 @@
-kind: Bug Fixes
-body: Show descriptions written over several lines, in JSON or with special characters, without the comments after them
-time: 2027-01-01T18:38:54.735486-06:00
