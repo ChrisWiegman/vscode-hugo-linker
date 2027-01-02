@@ -1,4 +1,5 @@
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 
 export interface Page {
@@ -55,6 +56,11 @@ export function findSiteRoot(file: string, limit: string): string | undefined {
 	}
 
 	return undefined;
+}
+
+/** Turns the hugoPath setting into a command that can be run. */
+export function hugoCommand(setting: string | undefined): string {
+	return setting?.trim().replace(/^~(?=[\\/])/, () => os.homedir()) || "hugo";
 }
 
 /**

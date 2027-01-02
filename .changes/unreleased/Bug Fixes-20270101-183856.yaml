@@ -1,0 +1,3 @@
+kind: Bug Fixes
+body: Accept a path to Hugo that starts with ~/ or has spaces around it
+time: 2027-01-01T18:38:56.023633-06:00

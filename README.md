@@ -39,7 +39,7 @@ VS Code can add its own suggestions of files and folders to the list. To see onl
 
 | Setting | Default | Description |
 |---|---|---|
-| `hugoLinker.hugoPath` | `hugo` | Path to the Hugo executable. Change it when Hugo isn't on your `PATH`. This is a user setting and can't be set per workspace. |
+| `hugoLinker.hugoPath` | `hugo` | Path to the Hugo executable. Change it when Hugo isn't on your `PATH`. It can start with `~/`. This is a user setting and can't be set per workspace. |
 
 If no pages show up, check the **Hugo Linker** output channel.
 

@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { findSiteRoot, hugoEnv, isIgnored, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
+import { findSiteRoot, hugoCommand, hugoEnv, isIgnored, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
 
 const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
 const NONE = "0001-01-01T00:00:00Z";
@@ -153,6 +153,15 @@ describe("hugoEnv", () => {
 
 	it("keeps Hugo from emptying hugo_stats.json", () => {
 		assert.strictEqual(hugoEnv("/site").HUGO_BUILD_BUILDSTATS_ENABLE, "false");
+	});
+});
+
+describe("hugoCommand", () => {
+	it("trims the setting and expands the home folder", () => {
+		assert.strictEqual(hugoCommand(" ~/bin/hugo "), `${os.homedir()}/bin/hugo`);
+		assert.strictEqual(hugoCommand("/a/~/hugo"), "/a/~/hugo");
+		assert.strictEqual(hugoCommand("  "), "hugo");
+		assert.strictEqual(hugoCommand(undefined), "hugo");
 	});
 });
 

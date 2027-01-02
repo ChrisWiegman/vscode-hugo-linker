@@ -1,7 +1,7 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 import * as vscode from "vscode";
-import { hugoEnv, isIgnored, Page, parsePages } from "./hugoSite";
+import { hugoCommand, hugoEnv, isIgnored, Page, parsePages } from "./hugoSite";
 
 const run = promisify(execFile);
 const TIMEOUT_MS = 30_000;
@@ -66,7 +66,7 @@ export class PageIndex implements vscode.Disposable {
 	}
 
 	private async load(root: string, site: Site): Promise<void> {
-		const hugo = vscode.workspace.getConfiguration("hugoLinker").get<string>("hugoPath") || "hugo";
+		const hugo = hugoCommand(vscode.workspace.getConfiguration("hugoLinker").get<string>("hugoPath"));
 
 		// Cleared first, so a change made while Hugo runs triggers another load
 		site.stale = false;
