@@ -166,6 +166,11 @@ export function parsePages(csv: string, now = new Date()): Page[] {
 	return pages.sort((a, b) => Number(b.page.isMain) - Number(a.page.isMain) || b.time - a.time).map(({ page }) => page);
 }
 
+/** What typed text is matched against. VS Code only reads the first 128 characters, so the likeliest match goes first. */
+export function filterText({ title, url }: Page, typed: string): string {
+	return typed.includes("/") ? `${url} ${title}` : `${title} ${url}`;
+}
+
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "", b: "", f: "", e: "", 0: "", N: "\n", _: "\u00a0" };
 
 const TOML_STRING = /"""(?:[^\\]|\\[^])*?"""(?!")|'''[^]*?'''(?!')|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'/.source;

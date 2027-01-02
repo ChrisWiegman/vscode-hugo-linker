@@ -97,6 +97,10 @@ suite("Extension", () => {
 		}
 	});
 
+	test("puts the URL first when one is typed", async () => {
+		assert.ok((await suggest("[a](/20"))[0].filterText?.startsWith("/20"));
+	});
+
 	test("inserts a page found by typing several words of its title", async function() {
 		// VS Code only sends typed text to the editor while its window has focus
 		let focused = vscode.window.state.focused;

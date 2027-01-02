@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { affectsPages, findSiteRoot, hugoCommand, hugoEnv, isIgnored, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
+import { affectsPages, filterText, findSiteRoot, hugoCommand, hugoEnv, isIgnored, Page, parseCsv, parsePages, readDescription, toPages } from "../src/hugoSite";
 
 const HEADER = "path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section";
 const NONE = "0001-01-01T00:00:00Z";
@@ -260,6 +260,15 @@ describe("affectsPages", () => {
 		for (const file of ["a.md", "A.MD", "hugo.yml", "_content.gotmpl"]) assert.ok(affectsPages(file), file);
 
 		for (const file of ["a.jpg", "list.csv", "posts"]) assert.ok(!affectsPages(file), file);
+	});
+});
+
+const page = (source: string): Page => ({ title: "A", url: "/a/", source, scheduled: false, isMain: true });
+
+describe("filterText", () => {
+	it("puts what is being typed first", () => {
+		assert.strictEqual(filterText(page("a.md"), ""), "A /a/");
+		assert.strictEqual(filterText(page("a.md"), "/20"), "/a/ A");
 	});
 });
 
