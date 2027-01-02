@@ -161,18 +161,103 @@ export function parsePages(csv: string, now = new Date()): Page[] {
 	return pages.sort((a, b) => Number(b.page.isMain) - Number(a.page.isMain) || b.time - a.time).map(({ page }) => page);
 }
 
-/** Reads a single-line description from YAML or TOML frontmatter. */
+const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "", b: "", f: "", e: "", 0: "", N: "\n", _: "\u00a0" };
+
+const TOML_STRING = /"""(?:[^\\]|\\[^])*?"""(?!")|'''[^]*?'''(?!')|"(?:[^"\\\n]|\\.)*"|'[^'\n]*'/.source;
+const TOML_TOKEN = new RegExp(
+	`^[ \\t]*(?:description|"description"|'description')[ \\t]*=[ \\t]*(?:(?<value>${TOML_STRING})[ \\t]*(?:#.*)?$)?|^[ \\t]*(?<table>\\[)|${TOML_STRING}|#.*|[[\\]{}]`,
+	"gim",
+);
+
+/** Decodes the escapes of a double-quoted string, including a line break that is escaped to leave it out. */
+function unescape(text: string): string {
+	return text.replace(
+		/\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|U((?:0010|000[\da-fA-F])[\da-fA-F]{4})|[ \t]*\n\s*|([^]))/g,
+		(_, x?: string, u?: string, long?: string, char = "") => {
+			const code = x ?? u ?? long;
+
+			return code ? String.fromCodePoint(parseInt(code, 16)) : ESCAPES[char] ?? char;
+		},
+	);
+}
+
+/** Joins lines as YAML does: a line break becomes a space, and an empty line becomes a line break. */
+function fold(text: string): string {
+	return text.replace(/[ \t]*\n\s*/g, (match) => "\n".repeat(match.split("\n").length - 2) || " ");
+}
+
+function readYaml(frontmatter: string): string | undefined {
+	// The value goes on for as long as its lines are indented or empty
+	const value = /^(?:description|"description"|'description')[ \t]*:(?=\s)[ \t]*(.*(?:\n(?:[ \t].*)?(?=\n))*)/im.exec(frontmatter)?.[1].trimEnd() ?? "";
+	const [, style, block] = /^([|>])[-+\d]*(?:[ \t]+#.*)?\n([^]*)$/.exec(value) ?? [];
+
+	if (style === ">") return fold(block.trim());
+
+	if (style) return block.replace(new RegExp(`^[ \\t]{0,${/^(?:[ \t]*\n)*([ \t]*)/.exec(block)![1].length}}`, "gm"), "");
+
+	const [, double, single] = /^(?:"((?:[^"\\]|\\[^])*)"|'((?:[^']|'')*)')(?:\s+#.*)?$/.exec(value) ?? [];
+
+	if (double !== undefined) return unescape(double.replace(/\\[^]|[ \t]*\n\s*/g, (match) => match.startsWith("\\") ? match : fold(match)));
+
+	if (single !== undefined) return fold(single).replaceAll("''", "'");
+
+	const plain = value.replace(/(^|\s)#.*/gm, "$1").trim();
+
+	// Lists, maps, anchors and the like, or a quote that doesn't end
+	if (/^(?:[[\]{}&*!|>%@`"',]|[-?:](?:\s|$)|(?:~|null)$)|:(?:\s|$)/i.test(plain)) return undefined;
+
+	return fold(plain);
+}
+
+function readToml(frontmatter: string): string | undefined {
+	let depth = 0;
+
+	for (const { 0: token, groups } of frontmatter.matchAll(TOML_TOKEN)) {
+		if (depth === 0 && groups?.table) return undefined;
+
+		if (depth === 0 && groups?.value) {
+			const quote = /^(?:"""|'''|["'])/.exec(groups.value)![0];
+			const text = groups.value.slice(quote.length, -quote.length);
+
+			return quote.startsWith("\"") ? unescape(text) : text;
+		}
+
+		if (/^\s*[[{]$/.test(token)) depth++;
+		else if (/^[\]}]$/.test(token)) depth--;
+	}
+
+	return undefined;
+}
+
+function readJson(content: string): string | undefined {
+	let depth = 0;
+
+	for (const { 0: token, index } of content.matchAll(/"(?:[^"\\]|\\.)*"|[{}]/g)) {
+		if (token === "{") depth++;
+
+		if (token !== "}" || --depth > 0) continue;
+
+		try {
+			const { description } = JSON.parse(content.slice(0, index + 1)) as { description?: unknown };
+
+			return typeof description === "string" ? description : undefined;
+		} catch {
+			return undefined;
+		}
+	}
+
+	return undefined;
+}
+
+/** Reads the description from YAML, TOML or JSON frontmatter, or nothing when it isn't clear what it says. */
 export function readDescription(content: string): string | undefined {
-	const frontmatter = /^(---|\+\+\+)\s*\r?\n([\s\S]*?)\r?\n\1/.exec(content)?.[2];
-	const value = frontmatter && /^description[ \t]*[:=][ \t]*(.*)$/m.exec(frontmatter)?.[1].trim();
+	const text = content.replace(/^\uFEFF/, "").replaceAll("\r\n", "\n");
 
-	if (!value || /^[|>]/.test(value)) return undefined;
+	if (text.startsWith("{")) return readJson(text)?.trim() || undefined;
 
-	const quoted = /^(["'])(.*)\1$/.exec(value);
+	const [, fence, frontmatter] = /^(---|\+\+\+)[ \t]*\n((?:.*\n)*?)\1[ \t]*(?:\n|$)/.exec(text) ?? [];
 
-	if (!quoted) return value;
+	if (!fence) return undefined;
 
-	const text = quoted[1] === "\"" ? quoted[2].replace(/\\(["\\])/g, "$1") : quoted[2].replaceAll("''", "'");
-
-	return text || undefined;
+	return (fence === "---" ? readYaml(frontmatter) : readToml(frontmatter))?.trim() || undefined;
 }

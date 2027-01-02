@@ -107,10 +107,70 @@ describe("readDescription", () => {
 			"---\ntitle: A\n---\ndescription: in the body\n---\n",
 			"---\ndescription: \"\"\n---\n",
 			"---\ndescription:\ntags: a\n---\n",
-			"---\ndescription: >\n  folded\n---\n",
+			"---\n---\ndescription: in the body\n---\n",
 		]) {
 			assert.strictEqual(readDescription(content), undefined, content);
 		}
+	});
+
+	it("reads every way to write one in YAML", () => {
+		for (const [yaml, expected] of [
+			["description: >-\n  One\n  two\n\n  Three # four\ntags: a", "One two\nThree # four"],
+			["description: > # note\n    One\n    two", "One two"],
+			["description: |\n  One\n    two\n\n  three\n", "One\n  two\n\nthree"],
+			["description: |-\n\n  One", "One"],
+			["description: \"One\n  two\\\n  three\n\n  four\" # note", "One twothree\nfour"],
+			["description: 'It''s\n  # two'", "It's # two"],
+			["description: One\n  two # note\ntags: a", "One two"],
+			["description: C# and a#b # note", "C# and a#b"],
+			["description: \"Say # \\\"hi\\\"\"# no", undefined],
+			["description: \"Say # \\\"hi\\\"\" # note", "Say # \"hi\""],
+			["description: \"Caf\\u00e9 \\U0001F600 \\uD83D\\uDE00 \\x41\\tb \\\\n\"", "Café 😀 😀 A\tb \\n"],
+			["\"description\": a", "a"],
+			["'description' : a", "a"],
+			["Description: a", "a"],
+			["description: 2024", "2024"],
+			["description: -5 degrees", "-5 degrees"],
+			["description: null", undefined],
+			["description: ~", undefined],
+			["description: # note", undefined],
+			["description: 'open", undefined],
+			["description: [a, b]", undefined],
+			["description:\n  en: a", undefined],
+			["description:\n  - a", undefined],
+			["description:\n- a", undefined],
+			["description: *a", undefined],
+			["params:\n  description: a", undefined],
+			["description_long: a", undefined],
+		]) {
+			assert.strictEqual(readDescription(`---\n${yaml}\n---\nBody\n`), expected, yaml);
+		}
+	});
+
+	it("reads every way to write one in TOML", () => {
+		for (const [toml, expected] of [
+			["  description = 'a\\b' # note", "a\\b"],
+			["\"description\" = \"Caf\\u00e9 # 1\"", "Café # 1"],
+			["description = \"\"\"\nOne \\\n  two\nsay \"hi\"\"\"\"", "One two\nsay \"hi\""],
+			["description = '''\nOne\n\\two'''", "One\n\\two"],
+			["tags = [\n  \"]\",\n  [\"a\"],\n]\ndescription = \"a\"", "a"],
+			["summary = \"\"\"\n[a]\ndescription = \"no\"\n\"\"\"\ndescription = \"a\"", "a"],
+			["[cover]\ndescription = \"no\"", undefined],
+			["[[images]]\ndescription = \"no\"", undefined],
+			["description = \"open", undefined],
+			["description = 2024", undefined],
+			["description.en = \"a\"", undefined],
+			["# description = \"a\"", undefined],
+		]) {
+			assert.strictEqual(readDescription(`+++\n${toml}\n+++\nBody\n`), expected, toml);
+		}
+	});
+
+	it("reads JSON frontmatter and skips a byte order mark", () => {
+		assert.strictEqual(readDescription("{\n\"a\": {\"description\": \"no }\"},\n\"description\": \"Caf\\u00e9\"\n}\n\nBody {}\n"), "Café");
+		assert.strictEqual(readDescription("{\"description\": 1}"), undefined);
+		assert.strictEqual(readDescription("{{< note >}}"), undefined);
+		assert.strictEqual(readDescription("\uFEFF---\ndescription: a\n---\n"), "a");
 	});
 });
 
