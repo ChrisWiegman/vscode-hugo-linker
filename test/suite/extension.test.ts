@@ -14,14 +14,16 @@ suite("Extension", () => {
 
 	const lastLine = () => doc.lineAt(doc.lineCount - 1);
 
-	/** Our suggestions at the end of the document, leaving out those of VS Code's own providers. */
+	/** Our suggestions at the end of the document, or at a "|" in its last line, leaving out those of VS Code's own providers. */
 	async function suggest(text: string): Promise<vscode.CompletionItem[]> {
-		await editor.edit((edit) => edit.replace(lastLine().range, text));
+		await editor.edit((edit) => edit.replace(lastLine().range, text.replace("|", "")));
+
+		const position = text.includes("|") ? lastLine().range.start.translate(0, text.indexOf("|")) : lastLine().range.end;
 
 		const list = await vscode.commands.executeCommand<vscode.CompletionList>(
 			"vscode.executeCompletionItemProvider",
 			doc.uri,
-			lastLine().range.end,
+			position,
 			"(",
 			10,
 		);
@@ -76,10 +78,23 @@ suite("Extension", () => {
 
 	test("matches the title and URL against everything typed so far", async () => {
 		const item = (await suggest("[a](dev toolb")).find((i) => i.detail === "/2021/09/my-development-toolbox/");
-		const range = item?.range as { inserting: vscode.Range };
 
-		assert.strictEqual(doc.getText(range.inserting), "dev toolb");
+		assert.strictEqual(doc.getText(item?.range as vscode.Range), "dev toolb");
 		assert.strictEqual(item?.filterText, "My Development Toolbox /2021/09/my-development-toolbox/");
+	});
+
+	test("replaces an old target in either insert mode, but not other text", async () => {
+		for (const [text, expected] of [
+			["[a](|/old/)", "/old/"],
+			["[a](/o|ld/ \"Title\") b", "/old/"],
+			["(see [a](|this) thing", ""],
+		]) {
+			const [item] = await suggest(text);
+			const { inserting, replacing } = item.range instanceof vscode.Range ? { inserting: item.range, replacing: item.range } : item.range!;
+
+			assert.strictEqual(doc.getText(inserting), expected, text);
+			assert.strictEqual(doc.getText(replacing), expected, text);
+		}
 	});
 
 	test("inserts a page found by typing several words of its title", async function() {

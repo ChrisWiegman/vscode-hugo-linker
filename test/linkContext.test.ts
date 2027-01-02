@@ -28,9 +28,46 @@ describe("findLinkTarget", () => {
 		assert.strictEqual(targetOf("[a](|word and more"), "");
 	});
 
-	it("accepts quotes in a title being typed", () => {
+	it("covers an old target however much is typed before it", () => {
+		for (const [marked, expected] of [
+			["[a](dev tool|/old/)", "dev tool/old/"],
+			["[a](/o|ld/)", "/old/"],
+			["[a](/old/|)", "/old/"],
+			["[a](|/a(b)/) c", "/a(b)/"],
+			["[a](/a(b)|/) c", "/a(b)/"],
+			["[a](|/a\\)b/) c", "/a\\)b/"],
+			["[a](|old.md)", "old.md"],
+			["[a](|#head)", "#head"],
+			["[a](|../b)", "../b"],
+			["[a](|https://example.com/b) c", "https://example.com/b"],
+			["[a](|{{< ref \"b.md\" >}}) c", "{{< ref \"b.md\" >}}"],
+			["[a](|</my page/>)", "</my page/>"],
+			["[a](|/old/ 'It\\'s (b)') c", "/old/"],
+			["[a](Foo (b|))", "Foo (b)"],
+		]) {
+			assert.strictEqual(targetOf(marked), expected, marked);
+		}
+	});
+
+	it("leaves text after the cursor alone when it is not a target", () => {
+		for (const marked of [
+			"(see [a](|this) thing",
+			"[a](|word \"q\" more",
+			"[a](|word \"q\") more",
+			"[a](|and/or more",
+			"[a](|/old/ \"q\" more)",
+			"(see [a](|...) thing",
+			"[new](| and [old](/x/)",
+			"([new](|[old](/x/))",
+		]) {
+			assert.strictEqual(targetOf(marked), "", marked);
+		}
+	});
+
+	it("accepts quotes and parentheses in a title being typed", () => {
 		assert.strictEqual(targetOf("[a](The \"Be|"), "The \"Be");
 		assert.strictEqual(targetOf("[a](Why 'Sim|)"), "Why 'Sim");
+		assert.strictEqual(targetOf("[a](Foo (bar) b|)"), "Foo (bar) b");
 	});
 
 	it("ignores links in code, but not code in links", () => {

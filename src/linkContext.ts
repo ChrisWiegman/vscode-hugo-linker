@@ -1,7 +1,7 @@
 export interface LinkTarget {
 	/** Index of the first character after "](". */
 	start: number;
-	/** Index of the end of the target already in the document, at or after the cursor. */
+	/** Index after the text to replace: the cursor, or the end of the old target when there is one. */
 	end: number;
 }
 
@@ -30,6 +30,25 @@ function isUrl(word: string): boolean {
 	return /\/|^(?:#|\.{1,2}(?!\.)|\{\{|[a-z][a-z0-9+.-]*:\S)|\.(?:md|markdown|html?)(?:$|[?#])/i.test(word);
 }
 
+/** Finds the parenthesis that closes the link, or else the first space after the cursor. */
+function findTargetEnd(text: string, start: number, cursor: number): number {
+	let depth = 0;
+	let i = start;
+
+	for (; i < text.length; i++) {
+		// Shortcodes and <targets> can hold spaces
+		if (i === cursor) i += /^(?:<[^<>]*>|\{\{.*?\}\})/.exec(text.slice(i))?.[0].length ?? 0;
+
+		if (i >= cursor && /\s/.test(text[i])) break;
+
+		if (text[i] === "\\" && /[()]/.test(text[i + 1])) i++;
+		else if (text[i] === "(") depth++;
+		else if (text[i] === ")" && --depth < 0) break;
+	}
+
+	return Math.min(i, text.length);
+}
+
 /** Finds the target of the inline link the cursor is in, unless it is clearly not an internal page. */
 export function findLinkTarget(line: string, cursor: number): LinkTarget | undefined {
 	if (!line.slice(0, cursor).includes("](")) return undefined;
@@ -44,9 +63,6 @@ export function findLinkTarget(line: string, cursor: number): LinkTarget | undef
 	const start = close + 2;
 	const typed = before.slice(start);
 
-	// The link is already closed
-	if (typed.includes(")")) return undefined;
-
 	// External URLs, anchors, relative paths, shortcodes and <targets>
 	if (/^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|[#.{<])/i.test(typed)) return undefined;
 
@@ -55,9 +71,17 @@ export function findLinkTarget(line: string, cursor: number): LinkTarget | undef
 	// The cursor is in the link's title
 	if (url && isUrl(url) && typed.length > url.length) return undefined;
 
-	const rest = /^[^\s()]*(?=\)|\s+["'])/.exec(text.slice(cursor))?.[0] ?? "";
+	const oldEnd = findTargetEnd(text, start, cursor);
 
-	return { start, end: cursor + rest.length };
+	// The link is already closed
+	if (oldEnd < cursor) return undefined;
+
+	// The old target goes too, but not text that follows a link still being typed
+	const rest = text.slice(cursor, oldEnd);
+	const isClosed = /^(?:\s+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\([^()]*\)))?\s*\)/.test(text.slice(oldEnd));
+	const isOld = /^\)+$/.test(rest) || isUrl(rest) || isUrl(/\S*$/.exec(typed)![0] + rest);
+
+	return { start, end: isClosed && isOld && !rest.includes("](") ? oldEnd : cursor };
 }
 
 /** Whether a fenced code block is still open after the given lines. */

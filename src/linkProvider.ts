@@ -9,7 +9,7 @@ import { PageIndex } from "./pageIndex";
 export const TRIGGER_CHARACTERS = ["(", "/", " "];
 
 class PageItem extends vscode.CompletionItem {
-	constructor(page: Page, readonly file: vscode.Uri, range: vscode.CompletionItem["range"], index: number) {
+	constructor(page: Page, readonly file: vscode.Uri, range: vscode.Range, index: number) {
 		super({ label: page.title, description: page.date }, vscode.CompletionItemKind.Reference);
 		this.detail = page.scheduled ? `${page.url} (scheduled for ${page.date})` : page.url;
 		this.insertText = page.url;
@@ -45,11 +45,7 @@ export class HugoLinkProvider implements vscode.CompletionItemProvider<PageItem>
 
 		if (token.isCancellationRequested) return undefined;
 
-		const start = position.with({ character: target.start });
-		const range = {
-			inserting: new vscode.Range(start, position),
-			replacing: new vscode.Range(start, position.with({ character: target.end })),
-		};
+		const range = new vscode.Range(position.line, target.start, position.line, target.end);
 
 		return pages
 			.map((page, i) => new PageItem(page, vscode.Uri.file(path.resolve(root, page.source)), range, i))

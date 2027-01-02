@@ -15,7 +15,7 @@ This is an independent project. It isn't affiliated with or endorsed by the [Hug
 [link text](/2021/09/my-development-toolbox-2021/)
 ```
 
-Each suggestion shows the page's date and URL, along with its `description` if it has one. To change an existing link, put the cursor right after the `(` and press Ctrl+Space.
+Each suggestion shows the page's date and URL, along with its `description` if it has one. To change an existing link, put the cursor right after the `(` and press Ctrl+Space. The page you pick replaces the old URL and keeps the link's title.
 
 ## Requirements
 

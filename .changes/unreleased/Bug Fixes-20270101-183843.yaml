@@ -1,0 +1,3 @@
+kind: Bug Fixes
+body: Replace the whole old URL when changing an existing link, and leave the text around a new link alone
+time: 2027-01-01T18:38:43.12268-06:00
