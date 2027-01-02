@@ -8,19 +8,20 @@ This is an independent project. It isn't affiliated with or endorsed by the [Hug
 
 1. Open your Hugo site folder in VS Code and trust it.
 2. In a markdown file, type `[link text](`. Your pages are listed, **posts and pages first**, then the rest of your site, each newest first.
-3. Type any part of a title or URL, such as `dev toolbox` or `/2021/09`.
+3. Type any part of a title or URL, such as `dev toolbox` or `/2021/09`. Accents are optional, so `cafe` finds "Café".
 4. Press Enter to insert the page's permalink:
 
 ```markdown
 [link text](/2021/09/my-development-toolbox-2021/)
 ```
 
-Each suggestion shows the page's date and URL, along with its `description` if it has one. To change an existing link, put the cursor right after the `(` and press Ctrl+Space. The page you pick replaces the old URL and keeps the link's title.
+Each suggestion shows the page's date and URL, along with its `description` if it has one. To change an existing link, put the cursor right after the `(` and press Ctrl+Space. The page you pick replaces the old URL and keeps the link's title. An old target that is a single plain word, such as `old-post`, is kept, so delete it first.
 
 Links leave out your domain, unless your languages have domains of their own and the page is on another one.
 
 ## Requirements
 
+- **VS Code 1.150** or newer.
 - **[Hugo](https://gohugo.io)**, installed locally. The extension runs `hugo list all`, so every link follows your site's own permalink, slug and `baseURL` rules.
 - **A Hugo configuration file** (`hugo` or `config`, as `.toml`, `.yaml`, `.yml` or `.json`) at the root of the site or under `config/_default/`. The site can be a subfolder of your workspace.
 - **A trusted workspace**, because the extension runs a command in your site folder.
@@ -29,6 +30,7 @@ Links leave out your domain, unless your languages have domains of their own and
 
 - **Listed:** every published page, plus pages scheduled for a future date. Scheduled pages are marked, as links to them won't work until they're published.
 - **Not listed:** drafts, expired pages, pages Hugo doesn't render and the page you're editing.
+- **Listed only with an `_index.md`:** sections, tags and categories, as `hugo list all` skips those without one.
 - **No suggestions** appear in images, code, external URLs, relative links (`../`) or anchors (`#`).
 
 With [Kana CMS](https://github.com/ChrisWiegman/vscode-kana-cms) installed, the pages come from its list, so Hugo doesn't run twice.
