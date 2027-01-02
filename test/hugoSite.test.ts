@@ -150,12 +150,17 @@ describe("hugoEnv", () => {
 
 		assert.strictEqual(value.split(path.delimiter)[0], path.join("/site", "node_modules", ".bin"));
 	});
+
+	it("keeps Hugo from emptying hugo_stats.json", () => {
+		assert.strictEqual(hugoEnv("/site").HUGO_BUILD_BUILDSTATS_ENABLE, "false");
+	});
 });
 
 describe("isIgnored", () => {
 	it("leaves out what Hugo and npm write, but not pages with such a name", () => {
 		assert.ok(isIgnored("/site", path.join("/site", "public", "index.html")));
 		assert.ok(isIgnored("/site", path.join("/site", "node_modules", "a", "README.md")));
+		assert.ok(isIgnored("/site", path.join("/site", "hugo_stats.json")));
 		assert.ok(!isIgnored("/site", path.join("/site", "content", "public", "a.md")));
 		assert.ok(!isIgnored("/site", path.join("/site", "hugo.toml")));
 	});

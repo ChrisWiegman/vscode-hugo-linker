@@ -57,16 +57,25 @@ export function findSiteRoot(file: string, limit: string): string | undefined {
 	return undefined;
 }
 
-/** Sites can keep tools that Hugo needs, such as Dart Sass, in their own node_modules. */
+/**
+ * Sites can keep tools that Hugo needs, such as Dart Sass, in their own node_modules. Build stats are off, as listing the pages
+ * would empty the site's hugo_stats.json.
+ */
 export function hugoEnv(root: string): NodeJS.ProcessEnv {
 	const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
 
-	return { ...process.env, [key]: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${process.env[key] ?? ""}` };
+	return {
+		...process.env,
+		[key]: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${process.env[key] ?? ""}`,
+		HUGO_BUILD_BUILDSTATS_ENABLE: "false",
+	};
 }
 
-/** Whether a file is in a folder of the site that holds no pages of its own but can change a lot. */
+const IGNORED = ["node_modules", "public", "resources", "themes", "hugo_stats.json"];
+
+/** Whether a path at the root of the site, or in a folder there, holds no pages of its own but can change a lot. */
 export function isIgnored(root: string, file: string): boolean {
-	return ["node_modules", "public", "resources", "themes"].includes(path.relative(root, file).split(path.sep)[0]);
+	return IGNORED.includes(path.relative(root, file).split(path.sep)[0]);
 }
 
 export function parseCsv(text: string): string[][] {
