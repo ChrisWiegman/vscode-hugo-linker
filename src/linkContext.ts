@@ -20,6 +20,11 @@ function closesLinkText(line: string, close: number): boolean {
 	return false;
 }
 
+/** Whether a word is a link target rather than a word of a title or of the text. */
+function isUrl(word: string): boolean {
+	return /\/|^(?:#|\.{1,2}(?!\.)|\{\{|[a-z][a-z0-9+.-]*:\S)|\.(?:md|markdown|html?)(?:$|[?#])/i.test(word);
+}
+
 /** Finds the target of the inline link the cursor is in, unless it is clearly not an internal page. */
 export function findLinkTarget(line: string, cursor: number): LinkTarget | undefined {
 	const before = line.slice(0, cursor);
@@ -30,11 +35,16 @@ export function findLinkTarget(line: string, cursor: number): LinkTarget | undef
 	const start = close + 2;
 	const typed = before.slice(start);
 
-	// The link is already closed, or the cursor is in the link's title
-	if (typed.includes(")") || /^\S+\s+["']/.test(typed)) return undefined;
+	// The link is already closed
+	if (typed.includes(")")) return undefined;
 
 	// External URLs, anchors, relative paths, shortcodes and <targets>
 	if (/^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:|[#.{<])/i.test(typed)) return undefined;
+
+	const url = /^(\S+)\s+["'(]/.exec(line.slice(start))?.[1];
+
+	// The cursor is in the link's title
+	if (url && isUrl(url) && typed.length > url.length) return undefined;
 
 	const rest = /^[^\s()]*(?=\)|\s+["'])/.exec(line.slice(cursor))?.[0] ?? "";
 

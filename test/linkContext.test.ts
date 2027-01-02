@@ -28,6 +28,11 @@ describe("findLinkTarget", () => {
 		assert.strictEqual(targetOf("[a](|word and more"), "");
 	});
 
+	it("accepts quotes in a title being typed", () => {
+		assert.strictEqual(targetOf("[a](The \"Be|"), "The \"Be");
+		assert.strictEqual(targetOf("[a](Why 'Sim|)"), "Why 'Sim");
+	});
+
 	it("handles brackets and images in the link text", () => {
 		assert.strictEqual(targetOf("[a [b] c](x|)"), "x");
 		assert.strictEqual(targetOf("[![alt](/i.png)](x|)"), "x");
@@ -46,6 +51,10 @@ describe("findLinkTarget", () => {
 			"[a](../b|)",
 			"[a]({{< ref |)",
 			"[a](/a/ \"Tit|\")",
+			"[a](/a/ |\"Title\")",
+			"[a](/a/ (Tit|le))",
+			"[a](old.md 'Tit|')",
+			"[a](/a(b)/)|",
 			"no bracket](|",
 		]) {
 			assert.strictEqual(targetOf(marked), undefined, marked);
