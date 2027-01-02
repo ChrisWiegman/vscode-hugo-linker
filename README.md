@@ -33,6 +33,8 @@ With [Kana CMS](https://github.com/ChrisWiegman/vscode-kana-cms) installed, the 
 
 The list updates when files in your site change. If Hugo fails, such as when frontmatter is half written, the last working list is used.
 
+VS Code can add its own suggestions of files and folders to the list. To see only your pages, turn off `markdown.suggest.paths.enabled` in its settings.
+
 ## Configuration
 
 | Setting | Default | Description |
