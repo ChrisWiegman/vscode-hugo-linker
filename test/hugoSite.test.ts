@@ -263,12 +263,21 @@ describe("affectsPages", () => {
 	});
 });
 
-const page = (source: string): Page => ({ title: "A", url: "/a/", source, scheduled: false, isMain: true });
+const page = (source: string, title = "A"): Page => ({ title, url: "/a/", source, scheduled: false, isMain: true });
 
 describe("filterText", () => {
 	it("puts what is being typed first", () => {
 		assert.strictEqual(filterText(page("a.md"), ""), "A /a/");
 		assert.strictEqual(filterText(page("a.md"), "/20"), "/a/ A");
+	});
+
+	it("matches accented titles with and without accents", () => {
+		const cafe = page("a.md", "Café");
+
+		assert.strictEqual(filterText(cafe, ""), "Café Cafe /a/");
+		assert.strictEqual(filterText(cafe, "caf"), "Cafe Café /a/");
+		assert.strictEqual(filterText(cafe, "café "), "Café Cafe /a/");
+		assert.strictEqual(filterText(page("a.md", "한국어 が"), ""), "한국어 が /a/");
 	});
 });
 

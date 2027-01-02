@@ -168,7 +168,12 @@ export function parsePages(csv: string, now = new Date()): Page[] {
 
 /** What typed text is matched against. VS Code only reads the first 128 characters, so the likeliest match goes first. */
 export function filterText({ title, url }: Page, typed: string): string {
-	return typed.includes("/") ? `${url} ${title}` : `${title} ${url}`;
+	const plain = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC");
+	const titles = plain === title ? [title] : [title, plain];
+
+	if (/^[ -~]+$/.test(typed)) titles.reverse();
+
+	return (typed.includes("/") ? [url, ...titles] : [...titles, url]).join(" ");
 }
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "", b: "", f: "", e: "", 0: "", N: "\n", _: "\u00a0" };
