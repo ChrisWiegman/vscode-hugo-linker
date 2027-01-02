@@ -5,11 +5,15 @@ import { affectsPages, hugoCommand, hugoEnv, isIgnored, Page, parsePages } from 
 
 const run = promisify(execFile);
 const TIMEOUT_MS = 30_000;
+// Installing Hugo changes no file of the site, so a failure is tried again after a while
+const RETRY_MS = 5_000;
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 interface Site {
 	pages: Page[];
 	stale: boolean;
+	/** When to try again after a failure, even if nothing has changed. */
+	retryAt: number;
 	loading?: Promise<void>;
 	watcher: vscode.Disposable;
 }
@@ -24,7 +28,7 @@ export class PageIndex implements vscode.Disposable {
 	async getPages(root: string): Promise<Page[]> {
 		const site = this.sites.get(root) ?? this.addSite(root);
 
-		if (site.stale && !site.loading) {
+		if ((site.stale || Date.now() >= site.retryAt) && !site.loading) {
 			site.loading = this.load(root, site).finally(() => {
 				site.loading = undefined;
 			});
@@ -53,7 +57,7 @@ export class PageIndex implements vscode.Disposable {
 		const watcher = vscode.workspace.createFileSystemWatcher(
 			new vscode.RelativePattern(vscode.Uri.file(root), "**/*"),
 		);
-		const site: Site = { pages: [], stale: true, watcher };
+		const site: Site = { pages: [], stale: true, retryAt: Infinity, watcher };
 		const markStale = (uri: vscode.Uri): void => {
 			if (!isIgnored(root, uri.fsPath)) site.stale = true;
 		};
@@ -73,6 +77,7 @@ export class PageIndex implements vscode.Disposable {
 
 		// Cleared first, so a change made while Hugo runs triggers another load
 		site.stale = false;
+		site.retryAt = Infinity;
 
 		try {
 			const { stdout } = await run(hugo, ["list", "all", "--noBuildLock"], {
@@ -87,7 +92,7 @@ export class PageIndex implements vscode.Disposable {
 			this.log.info(`Found ${site.pages.length} pages in ${root}`);
 		} catch (err) {
 			// Keep the previous pages: Hugo also fails while frontmatter is half written
-			site.stale = true;
+			site.retryAt = Date.now() + RETRY_MS;
 			this.report(hugo, err, site.pages.length > 0);
 		}
 	}

@@ -13,6 +13,7 @@ function createSite(dir: string, fakeHugo: string): void {
 
 	fs.rmSync(dir, { recursive: true, force: true });
 	fs.mkdirSync(posts, { recursive: true });
+	fs.mkdirSync(path.join(dir, "public"));
 	fs.writeFileSync(path.join(dir, "hugo.toml"), "");
 	fs.writeFileSync(path.join(posts, "toolbox.md"), "---\ntitle: My Development Toolbox\ndescription: \"The tools I use\"\n---\n");
 	fs.writeFileSync(path.join(posts, "current.md"), "---\ntitle: Current Post\n---\n\n");
@@ -28,7 +29,15 @@ function createSite(dir: string, fakeHugo: string): void {
 	].join("\n"));
 	fs.writeFileSync(
 		fakeHugo,
-		"#!/usr/bin/env node\nprocess.stdout.write(require(\"fs\").readFileSync(\"list.csv\"));\n",
+		// What it keeps is in a folder the extension ignores, so that writing there doesn't make the site stale
+		[
+			"#!/usr/bin/env node",
+			"const fs = require(\"fs\");",
+			"fs.appendFileSync(\"public/runs\", \"x\");",
+			"if (fs.existsSync(\"public/fail\")) process.exit(1);",
+			"process.stdout.write(fs.readFileSync(\"list.csv\"));",
+			"",
+		].join("\n"),
 		{ mode: 0o755 },
 	);
 }

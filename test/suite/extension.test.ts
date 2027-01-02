@@ -143,4 +143,32 @@ suite("Extension", () => {
 		fs.rmSync(path.join(root, "content", "ideas"), { recursive: true });
 		await until((urls) => !urls.includes("/ideas/a/"));
 	}).timeout(40_000);
+
+	test("waits before asking a failing Hugo again", async () => {
+		const runs = () => fs.statSync(path.join(root, "public", "runs")).size;
+		const start = runs();
+
+		await wait(1000);
+		await suggest("[a](");
+		fs.writeFileSync(path.join(root, "public", "fail"), "");
+
+		const before = runs();
+		assert.ok(before <= start + 1);
+
+		fs.writeFileSync(path.join(root, "content", "about.md"), "---\ntitle: [\n---\n");
+
+		for (let i = 0; i < 40 && runs() === before; i++) {
+			await wait(200);
+			await suggest("[a](");
+		}
+
+		assert.ok((await suggest("[a](")).length > 0, "The earlier pages stay");
+		await suggest("[a](");
+		assert.strictEqual(runs(), before + 1);
+
+		fs.rmSync(path.join(root, "public", "fail"));
+		await wait(5500);
+		await suggest("[a](");
+		assert.strictEqual(runs(), before + 2);
+	}).timeout(40_000);
 });
